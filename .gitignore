@@ -1,0 +1,20 @@
+# Python virtual environment
+.venv/
+venv/
+env/
+.idea
+
+# SQLite database (default)
+*.sqlite3
+db.sqlite3
+
+# Media files (user uploads) – ignore content but keep folder structure
+media/*
+!media/.gitkeep
+
+# Optional: compiled Python files
+__pycache__/
+*.pyc
+
+# Django static collection (if you don't want to track collected static files)
+staticfiles/

@@ -1,0 +1,55 @@
+{% extends 'characters/base.html' %}
+
+{% block title %}Delete Character{% endblock %}
+
+{% block content %}
+<div class="confirm-delete">
+    <h1>Delete "{{ character.name }}"?</h1>
+    <p>This action cannot be undone. All chats with this character will also be deleted.</p>
+    <form method="post">
+        {% csrf_token %}
+        <div class="delete-actions">
+            <button type="submit" class="btn-danger">Yes, Delete</button>
+            <a href="{% url 'characters:my_characters' %}" class="btn-secondary">Cancel</a>
+        </div>
+    </form>
+</div>
+
+<style>
+.confirm-delete {
+    max-width: 500px;
+    margin: 60px auto;
+    text-align: center;
+    background: var(--bg-card);
+    padding: 30px;
+    border-radius: var(--radius-lg);
+    border: 1px solid var(--border-subtle);
+}
+.confirm-delete h1 {
+    margin-bottom: 16px;
+    color: #e74c3c;
+}
+.confirm-delete p {
+    margin-bottom: 24px;
+    color: var(--text-muted);
+}
+.delete-actions {
+    display: flex;
+    gap: 12px;
+    justify-content: center;
+}
+.btn-danger {
+    background: #e74c3c;
+    color: white;
+    padding: 8px 24px;
+    border-radius: 30px;
+    text-decoration: none;
+    font-weight: 600;
+    border: none;
+    cursor: pointer;
+}
+.btn-danger:hover {
+    background: #c0392b;
+}
+</style>
+{% endblock %}

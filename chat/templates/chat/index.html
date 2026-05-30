@@ -1,0 +1,282 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
+  <title>Aura – AI Chat</title>
+  <link rel="stylesheet" href="{% static 'css/styles.css' %}">
+  <style id="custom-theme-style"></style>
+</head>
+<body>
+
+<aside class="sidebar">
+  <div class="sidebar-header">
+    <div class="brand"><h2>Aura</h2></div>
+    <button class="sidebar-close-btn" id="sidebar-close-btn" title="Close sidebar">✕</button>
+  </div>
+  <button class="new-chat-btn" id="new-chat-btn">
+    <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+    New Chat
+  </button>
+  <div class="chat-list" id="chat-list"></div>
+  <div class="sidebar-footer">
+    <div class="user-info" id="sidebar-user">
+      <div class="avatar" id="sidebar-avatar">
+        {% if user.avatar %}
+        <img src="{{ user.avatar.url }}" alt="Avatar">
+        {% else %}
+        {{ user.username.0|upper }}
+        {% endif %}
+      </div>
+      <span class="user-name" id="sidebar-username">{{ user.display_name|default:user.username }}</span>
+      <button class="settings-btn" id="settings-btn" title="Profile Settings">
+        <svg class="w-[20px] h-[20px] text-gray-800 dark:text-white" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="none" viewBox="0 0 24 24">
+          <path stroke="currentColor" stroke-linecap="square" stroke-linejoin="round" stroke-width="2" d="M10 19H5a1 1 0 0 1-1-1v-1a3 3 0 0 1 3-3h2m10 1a3 3 0 0 1-3 3m3-3a3 3 0 0 0-3-3m3 3h1m-4 3a3 3 0 0 1-3-3m3 3v1m-3-4a3 3 0 0 1 3-3m-3 3h-1m4-3v-1m-2.121 1.879-.707-.707m5.656 5.656-.707-.707m-4.242 0-.707.707m5.656-5.656-.707.707M12 8a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"/>
+        </svg>
+      </button>
+      <a href="/logout/" class="logout-btn">
+        <svg class="w-[20px] h-[20px] text-gray-800 dark:text-white" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="none" viewBox="0 0 24 24">
+          <path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.3" d="M20 12H8m12 0-4 4m4-4-4-4M9 4H7a3 3 0 0 0-3 3v10a3 3 0 0 0 3 3h2"/>
+        </svg>
+      </a>
+    </div>
+  </div>
+</aside>
+
+<main class="main">
+  <div class="topbar">
+    <button class="menu-toggle" id="menu-toggle" title="Menu">☰</button>
+    <div style="display:flex; align-items:center; gap:10px;">
+      <div class="model-selector">
+        <select id="model-select" class="model-select"><option value="">Loading...</option></select>
+        <div class="set-default">Set as default</div>
+      </div>
+      <span id="persona-badge" class="persona-indicator" style="display:none;"><svg class="w-[20px] h-[20px] text-gray-800 dark:text-white" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="none" viewBox="0 0 24 24">
+  <path stroke="currentColor" stroke-linecap="round" stroke-width="2.3" d="m7.53316 11.8623.00957-.0029m5.58157 7.1424c-.5.515-.9195.8473-1.0611.8903-.4784.1454-5.42881-1.2797-6.23759-3.3305-.80878-2.0507-1.83058-5.8152-1.88967-6.2192-.0591-.40404 1.5599-1.72424 3.59722-2.61073m1.98839 8.05513c-.22637.262-.38955.5599-.55552.8474M13.4999 12c.5.5 1 1.049 2 1.049s1.5-.549 2-1.049m-4-4h.01m3.99 0h.01m-7.01-2.5c0-.28929 2.5-1.5 5-1.5s5 1.13645 5 1.5V12c0 1.9655-4.291 5-5 5-.7432 0-5-3.0345-5-5V5.5Z"/>
+</svg>
+</span>
+    </div>
+    <div class="topbar-actions">
+      <button class="roleplay-toggle-btn" id="roleplay-toggle-btn" title="Toggle Role‑Play Mode"><span id="roleplay-label">Role‑Play</span></button>
+        <a class="logout-btn" href="{% url 'characters:index' %}" title="Switch To Professional Role-Play Mode">
+            <svg class="w-[20px] h-[20px] text-gray-800 dark:text-white" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="none" viewBox="0 0 24 24">
+              <path stroke="currentColor" stroke-linecap="round" stroke-width="2.3" d="m7.53316 11.8623.00957-.0029m5.58157 7.1424c-.5.515-.9195.8473-1.0611.8903-.4784.1454-5.42881-1.2797-6.23759-3.3305-.80878-2.0507-1.83058-5.8152-1.88967-6.2192-.0591-.40404 1.5599-1.72424 3.59722-2.61073m1.98839 8.05513c-.22637.262-.38955.5599-.55552.8474M13.4999 12c.5.5 1 1.049 2 1.049s1.5-.549 2-1.049m-4-4h.01m3.99 0h.01m-7.01-2.5c0-.28929 2.5-1.5 5-1.5s5 1.13645 5 1.5V12c0 1.9655-4.291 5-5 5-.7432 0-5-3.0345-5-5V5.5Z"/>
+            </svg>
+        </a>
+    </div>
+  </div>
+
+  <div class="messages" id="chat-messages">
+    <div class="empty-state">Select or create a chat to start</div>
+  </div>
+
+  <div class="chat-area">
+    <div class="input-wrapper">
+      <textarea id="chat-input" rows="1" placeholder="How can I help you today?"></textarea>
+      <div class="input-actions">
+        <div class="input-left">
+          <button class="unload-btn" id="unload-btn" title="Free GPU memory">
+            <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><rect x="4" y="6" width="10" height="12" rx="1"/><path d="M7 2v2"/><path d="M11 2v2"/><path d="M7 20v2"/><path d="M11 20v2"/><path d="M2 9h2"/><path d="M2 13h2"/><path d="M2 17h2"/><path d="M16 9h2"/><path d="M16 13h2"/><path d="M16 17h2"/><rect x="17" y="15" width="5" height="7" rx="0.5"/><line x1="18.5" y1="17" x2="20.5" y2="17"/><line x1="18.5" y1="19" x2="20.5" y2="19"/><path d="M14 12 L17 12"/><path d="M19 12.5 L21 12.5"/><polyline points="19,11 21,12.5 19,14"/></svg>
+          </button>
+          <input type="file" id="file-input" style="display:none" accept=".txt,.md,.py,.js,.html,.css,.pdf,.docx">
+          <button id="attach-btn" class="attach-btn" title="Attach a file">
+            <svg class="w-6 h-6 text-gray-800 dark:text-white" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="none" viewBox="0 0 24 24">
+  <path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 8v8a5 5 0 1 0 10 0V6.5a3.5 3.5 0 1 0-7 0V15a2 2 0 0 0 4 0V8"/>
+</svg>
+          </button>
+        </div>
+        <div class="input-right">
+          <button class="send-stop-btn" id="send-stop-btn" title="Send message">
+            <svg id="send-icon" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+            <svg id="stop-icon" width="16" height="16" fill="currentColor" viewBox="0 0 24 24" style="display:none;"><rect x="4" y="4" width="16" height="16" rx="2"/></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<!-- ========== UNIFIED SETTINGS MODAL ========== -->
+<div class="modal-overlay" id="settings-modal">
+  <div class="modal">
+    <div class="modal-tabs">
+      <button class="modal-tab-btn active" data-tab="profile">Profile</button>
+      <button class="modal-tab-btn" data-tab="model">Model Settings</button>
+    </div>
+    <!-- Profile Tab -->
+    <div id="tab-profile" class="modal-tab-content active">
+      <h3>Profile Settings</h3>
+      <form id="profile-form">
+        <div class="form-group">
+          <label for="display-name">Display Name</label>
+          <input type="text" id="display-name" name="display_name" maxlength="50">
+        </div>
+        <div class="form-group">
+          <label for="avatar-input">Profile Picture</label>
+          <input type="file" id="avatar-input" name="avatar" accept="image/*">
+          <div class="avatar-preview" id="avatar-preview" style="{% if user.avatar %}background-image: url('{{ user.avatar.url }}');{% endif %}"></div>
+        </div>
+        <div class="form-group">
+          <label for="theme-select">Theme</label>
+          <select id="theme-select">
+            <option value="gray-matter">Gray Matter</option>
+            <option value="silver-lining">Silver Lining</option>
+            <option value="pure-glass">Pure Glass</option>
+            <option value="sunset-glow">Sunset Glow</option>
+            <option value="ocean-depths">Ocean Depths</option>
+            <option value="aurora">Aurora</option>
+            <option value="cherry-blossom">Cherry Blossom</option>
+            <option value="midnight-galaxy">Midnight Galaxy</option>
+            <option value="golden-hour">Golden Hour</option>
+            <option value="neon-nights">Neon Nights</option>
+            <option value="emerald-forest">Emerald Forest</option>
+            <option value="sapphire-ice">Sapphire Ice</option>
+            <option value="lavender-dream">Lavender Dream</option>
+            <option value="custom">Custom CSS</option>
+          </select>
+        </div>
+        <div id="custom-theme-section" style="display:none;">
+          <!-- Visual Color Picker Panel -->
+          <div class="custom-theme-editor">
+            <div class="form-group">
+              <label>🎨 Visual Theme Builder</label>
+              <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+                <div><label>Background</label> <input type="color" id="ct-bg" class="ct-color"></div>
+                <div><label>Sidebar</label> <input type="color" id="ct-bg-secondary" class="ct-color"></div>
+                <div><label>User bubble</label> <input type="color" id="ct-bg-bubble-user" class="ct-color"></div>
+                <div><label>Assistant bubble</label> <input type="color" id="ct-bg-bubble-assistant" class="ct-color"></div>
+                <div><label>Text primary</label> <input type="color" id="ct-text" class="ct-color"></div>
+                <div><label>Text muted</label> <input type="color" id="ct-text-muted" class="ct-color"></div>
+                <div><label>Accent color</label> <input type="color" id="ct-accent" class="ct-color"></div>
+                <div><label>Border</label> <input type="color" id="ct-border" class="ct-color"></div>
+                <div><label>Glass BG overlay</label> <input type="color" id="ct-glass-bg" class="ct-color"></div>
+                <div><label>Input background</label> <input type="color" id="ct-glass-bg-input" class="ct-color"></div>
+              </div>
+              <button type="button" class="save-btn" id="apply-visual-theme" style="margin-top:12px;">✨ Apply & Generate CSS</button>
+              <button type="button" class="reset-btn" id="reset-visual-theme" style="margin-top:8px;">Reset to default custom</button>
+            </div>
+          </div>
+
+          <!-- Live Demo Preview -->
+          <div class="custom-theme-demo">
+            <h4>📱 Live Preview</h4>
+            <div style="background: var(--bg); padding: 12px; border-radius: 12px; border:1px solid var(--border);">
+              <div style="display: flex; flex-direction: column; gap: 12px;">
+                <div style="background: var(--bg-bubble-user); color: var(--text-inverse); padding: 8px 12px; border-radius: 14px; align-self: flex-end; max-width: 80%;">
+                  User message demo
+                </div>
+                <div style="background: var(--bg-bubble-assistant); color: var(--text); padding: 8px 12px; border-radius: 14px; align-self: flex-start; max-width: 80%;">
+                  Assistant reply example
+                </div>
+                <div style="background: var(--glass-bg-input); border:1px solid var(--border); border-radius: 20px; padding: 8px; display: flex; justify-content: space-between; align-items: center;">
+                  <span style="color: var(--text-muted);">💬 Type a message...</span>
+                  <span style="background: var(--accent); width: 28px; height: 28px; border-radius: 50%; display: inline-block;"></span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="settings-section" style="margin-top: 16px;">
+            <h4>Advanced: Raw CSS or File</h4>
+            <div class="form-group">
+              <label>Upload Custom Theme CSS File</label>
+              <input type="file" id="custom-theme-file" accept=".css">
+            </div>
+            <div class="form-group">
+              <label for="custom-theme-css">Or paste raw CSS (generated from pickers below)</label>
+              <textarea id="custom-theme-css" rows="6" placeholder=":root { --bg: #222; ... }"></textarea>
+            </div>
+            <div class="btn-row" style="margin-top:10px;">
+              <button type="button" class="save-btn" id="apply-custom-theme">Apply Custom Theme</button>
+            </div>
+          </div>
+        </div>
+        <div class="btn-row" style="margin-top:10px;">
+          <button type="button" class="cancel-btn" id="cancel-settings">Cancel</button>
+          <button type="submit" class="save-btn">Save Profile</button>
+        </div>
+      </form>
+    </div>
+    <!-- Model Settings Tab -->
+    <div id="tab-model" class="modal-tab-content">
+      <h3>Model Settings – <span id="ms-model-name"></span></h3>
+      <div class="form-group">
+        <label>Temperature <span class="help-icon" data-tooltip="Controls randomness: lower values make output more focused and deterministic (0.0), higher values (up to 2.0) make it more creative and diverse.">?</span></label>
+        <input type="range" id="ms-temperature" min="0" max="2" step="0.1" value="0.8">
+        <span class="range-value" id="ms-temperature-val">0.8</span>
+      </div>
+      <div class="form-group">
+        <label>Top P <span class="help-icon" data-tooltip="Nucleus sampling: only tokens with cumulative probability up to this value are considered. 0.9 means the model picks from the top 90% probable tokens.">?</span></label>
+        <input type="range" id="ms-top-p" min="0" max="1" step="0.05" value="0.9">
+        <span class="range-value" id="ms-top-p-val">0.9</span>
+      </div>
+      <div class="form-group">
+        <label>Top K <span class="help-icon" data-tooltip="Limits the sampling pool to the K most likely next tokens. 40 means only the top 40 tokens are considered. 0 disables it (all tokens).">?</span></label>
+        <input type="number" id="ms-top-k" min="0" max="200" value="40">
+      </div>
+      <div class="form-group">
+        <label>Repeat Penalty <span class="help-icon" data-tooltip="Penalises repetition. 1.0 = no penalty. 1.1 gently discourages repeating the same words. Higher values (1.2–2.0) strongly penalise repetition.">?</span></label>
+        <input type="range" id="ms-repeat-penalty" min="1" max="2" step="0.05" value="1.1">
+        <span class="range-value" id="ms-repeat-penalty-val">1.1</span>
+      </div>
+      <div class="form-group">
+        <label>Seed <span class="help-icon" data-tooltip="Random number generator seed. Set to a specific number to get reproducible outputs. 0 means random (different every time).">?</span></label>
+        <input type="number" id="ms-seed" min="0" value="0">
+      </div>
+      <div class="form-group">
+        <label>Max Tokens (num_predict) <span class="help-icon" data-tooltip="Maximum number of tokens to generate. -1 means the model decides (usually its context length). Set a positive number to cap the response length.">?</span></label>
+        <input type="number" id="ms-num-predict" min="-1" value="-1">
+      </div>
+      <div class="settings-section">
+        <h4>Advanced</h4>
+        <div class="form-group">
+          <label>Context Length (num_ctx) <span class="help-icon" data-tooltip="Size of the context window in tokens. Larger values allow the model to see more text but consume more VRAM. Typical values: 2048, 4096, 8192.">?</span></label>
+          <input type="number" id="ms-num-ctx" min="0" value="2048">
+        </div>
+        <div class="form-group">
+          <label>Mirostat <span class="help-icon" data-tooltip="Mirostat sampling algorithm for better perplexity control. 0 = disabled (default), 1 = Mirostat v1, 2 = Mirostat v2 (more stable). Overrides temperature if enabled.">?</span></label>
+          <select id="ms-mirostat">
+            <option value="0">Disabled</option>
+            <option value="1">Mirostat v1</option>
+            <option value="2">Mirostat v2</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Mirostat Eta <span class="help-icon" data-tooltip="Learning rate for Mirostat. Lower values make the algorithm adapt more slowly. Typical: 0.1.">?</span></label>
+          <input type="range" id="ms-mirostat-eta" min="0" max="1" step="0.05" value="0.1">
+          <span class="range-value" id="ms-mirostat-eta-val">0.1</span>
+        </div>
+        <div class="form-group">
+          <label>Mirostat Tau <span class="help-icon" data-tooltip="Target surprise value for Mirostat. Higher values produce more surprising (diverse) text. Typical: 3–7.">?</span></label>
+          <input type="range" id="ms-mirostat-tau" min="0" max="10" step="0.5" value="5.0">
+          <span class="range-value" id="ms-mirostat-tau-val">5.0</span>
+        </div>
+        <div class="form-group">
+          <label>Stop Sequences <span class="help-icon" data-tooltip="Comma-separated words or strings that will end the generation once encountered. Example: 'User:, AI:' to stop at dialogue tags.">?</span></label>
+          <input type="text" id="ms-stop" placeholder="e.g. stop1, stop2">
+        </div>
+      </div>
+      <div class="settings-section">
+        <h4>System Prompt & Persona</h4>
+        <div class="form-group">
+          <label>System Prompt <span class="help-icon" data-tooltip="Default instructions that are always sent before the conversation. Define the assistant's general behaviour (e.g. 'You are a helpful coding expert.')">?</span></label>
+          <textarea id="ms-system-prompt" rows="3" placeholder="e.g. You are a helpful assistant..."></textarea>
+        </div>
+        <div class="form-group">
+          <label>Role‑Play / Persona <span class="help-icon" data-tooltip="Define a character the assistant must become. This persona will be active only when Role‑Play mode is ON (toggle in top bar).">?</span></label>
+          <textarea id="ms-persona" rows="3" placeholder="e.g. a grumpy old wizard with a staff..."></textarea>
+        </div>
+      </div>
+      <div class="btn-row">
+        <button type="button" class="reset-btn" id="reset-model-settings">Reset Defaults</button>
+        <button type="button" class="cancel-btn" id="cancel-settings">Cancel</button>
+        <button type="button" class="save-btn" id="save-model-settings">Save</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="{% static 'js/main.js' %}"></script>
+</body>
+</html>

@@ -1,0 +1,136 @@
+{% extends 'characters/base.html' %}
+{% load static %}
+
+{% block title %}Settings{% endblock %}
+
+{% block content %}
+<div class="settings-container">
+    <h1>Settings</h1>
+
+    <form method="post" enctype="multipart/form-data" class="settings-form">
+        {% csrf_token %}
+
+        <div class="settings-section">
+            <h2>Profile</h2>
+            <div class="form-group">
+                <label>Display Name</label>
+                <input type="text" name="display_name" value="{{ user.display_name|default:user.username }}">
+            </div>
+            <div class="form-group">
+                <label>Profile Picture</label>
+                <input type="file" name="avatar" accept="image/*">
+                {% if user.avatar %}
+                <div class="current-avatar">
+                    <img src="{{ user.avatar.url }}" width="50" height="50">
+                </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="settings-section">
+            <h2>Chat Model</h2>
+            <div class="form-group">
+                <label>Default Character Model (Ollama)</label>
+                <select name="default_model">
+                    {% for model in models %}
+                    <option value="{{ model }}" {% if default_model == model %}selected{% endif %}>{{ model }}</option>
+                    {% endfor %}
+                </select>
+                <small>Select which Ollama model to use when chatting with characters.</small>
+            </div>
+        </div>
+
+        <div class="settings-section">
+            <h2>Change Password</h2>
+            <div class="form-group">
+                <label>New Password</label>
+                <input type="password" name="password1">
+            </div>
+            <div class="form-group">
+                <label>Confirm New Password</label>
+                <input type="password" name="password2">
+            </div>
+        </div>
+
+        <div class="form-actions">
+            <button type="submit" class="btn-primary">Save Changes</button>
+        </div>
+    </form>
+
+    {% if messages %}
+        <div class="messages">
+            {% for message in messages %}
+                <div class="alert alert-{{ message.tags }}">{{ message }}</div>
+            {% endfor %}
+        </div>
+    {% endif %}
+</div>
+
+<style>
+.settings-container {
+    max-width: 700px;
+    margin: 0 auto;
+}
+.settings-container h1 {
+    margin-bottom: 30px;
+}
+.settings-section {
+    background: var(--bg-card);
+    border-radius: var(--radius-lg);
+    border: 1px solid var(--border-subtle);
+    padding: 20px;
+    margin-bottom: 24px;
+}
+.settings-section h2 {
+    font-size: 18px;
+    margin-bottom: 16px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border-subtle);
+}
+.form-group {
+    margin-bottom: 16px;
+}
+.form-group label {
+    display: block;
+    margin-bottom: 6px;
+    font-weight: 500;
+    color: var(--text-secondary);
+}
+.form-group input, .form-group select {
+    width: 100%;
+    padding: 8px 12px;
+    background: var(--bg-tertiary);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    color: var(--text-primary);
+}
+.form-group small {
+    display: block;
+    margin-top: 5px;
+    color: var(--text-muted);
+    font-size: 12px;
+}
+.current-avatar {
+    margin-top: 10px;
+}
+.form-actions {
+    margin-top: 20px;
+}
+.messages {
+    margin-top: 20px;
+}
+.alert {
+    padding: 10px 15px;
+    border-radius: var(--radius-sm);
+    margin-bottom: 10px;
+}
+.alert-success {
+    background: #2ecc71;
+    color: white;
+}
+.alert-error {
+    background: #e74c3c;
+    color: white;
+}
+</style>
+{% endblock %}

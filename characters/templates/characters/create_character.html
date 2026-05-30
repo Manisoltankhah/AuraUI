@@ -1,0 +1,151 @@
+{% extends 'characters/base.html' %}
+
+{% block title %}Create Character{% endblock %}
+
+{% block content %}
+<div class="form-container">
+    <h1>Create New Character</h1>
+    <form method="post" enctype="multipart/form-data" class="character-form">
+        {% csrf_token %}
+        <div class="form-group">
+            <label>Character Name *</label>
+            <input type="text" name="name" required maxlength="100">
+        </div>
+        <div class="form-group">
+            <label>Avatar (optional)</label>
+            <input type="file" name="avatar" accept="image/*">
+        </div>
+        <div class="form-group">
+            <label>Background Image (optional)</label>
+            <input type="file" name="background_image" accept="image/*">
+            <small>Image will be used as background for the chat page.</small>
+        </div>
+        <div class="form-group">
+            <label>Greeting Message</label>
+            <input type="text" name="greeting" value="Hello!" maxlength="255">
+        </div>
+        <div class="form-group">
+            <label>System Prompt *</label>
+            <textarea name="system_prompt" rows="8" required placeholder="Describe the character's personality, background, and how they should speak..."></textarea>
+        </div>
+        <div class="form-group">
+            <label>Ollama Model</label>
+            <select name="model_name" id="model_name">
+                <option value="llama2">llama2 (default)</option>
+                {% for model in models %}
+                <option value="{{ model }}">{{ model }}</option>
+                {% endfor %}
+            </select>
+            <small>Model used to generate responses. <button type="button" id="refresh-models" class="btn-xs">Refresh list</button></small>
+        </div>
+        <div class="form-actions">
+            <button type="submit" class="btn-primary">Create Character</button>
+            <a href="{% url 'characters:my_characters' %}" class="btn-secondary">Cancel</a>
+        </div>
+    </form>
+</div>
+
+<script>
+async function loadModelList() {
+    const res = await fetch('/characters/api/models/');
+    const data = await res.json();
+    const select = document.getElementById('model_name');
+    if (data.models && data.models.length) {
+        const currentValue = select.value;
+        select.innerHTML = '';
+        data.models.forEach(model => {
+            const opt = document.createElement('option');
+            opt.value = model;
+            opt.textContent = model;
+            if (model === currentValue) opt.selected = true;
+            select.appendChild(opt);
+        });
+    }
+}
+document.getElementById('refresh-models')?.addEventListener('click', loadModelList);
+</script>
+
+<style>
+.form-container {
+    max-width: 700px;
+    margin: 0 auto;
+    padding: 20px;
+    background: var(--bg-card);
+    border-radius: var(--radius-lg);
+    border: 1px solid var(--border-subtle);
+}
+.form-container h1 {
+    margin-bottom: 24px;
+    font-size: 24px;
+}
+.form-group {
+    margin-bottom: 20px;
+}
+.form-group label {
+    display: block;
+    margin-bottom: 8px;
+    font-weight: 600;
+    color: var(--text-secondary);
+}
+.form-group input[type="text"],
+.form-group input[type="email"],
+.form-group textarea {
+    width: 100%;
+    padding: 10px 12px;
+    background: var(--bg-tertiary);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    color: var(--text-primary);
+    font-family: var(--font-family);
+    font-size: 14px;
+}
+.form-group textarea {
+    resize: vertical;
+}
+.form-group small {
+    display: block;
+    margin-top: 5px;
+    color: var(--text-muted);
+    font-size: 12px;
+}
+.checkbox {
+    display: flex;
+    align-items: center;
+}
+.checkbox label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+}
+.current-avatar {
+    margin-top: 10px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+.current-avatar img {
+    border-radius: 50%;
+    object-fit: cover;
+}
+.form-actions {
+    display: flex;
+    gap: 12px;
+    margin-top: 24px;
+}
+.btn-secondary {
+    background: var(--bg-tertiary);
+    color: var(--text-secondary);
+    padding: 8px 20px;
+    border-radius: 30px;
+    text-decoration: none;
+    font-weight: 600;
+    transition: all var(--transition-fast);
+    border: 1px solid var(--border-color);
+}
+.btn-secondary:hover {
+    background: var(--border-color);
+    color: var(--text-primary);
+}
+</style>
+{% endblock %}

@@ -1,0 +1,95 @@
+{% extends 'characters/base.html' %}
+{% load static %}
+
+{% block title %}My Characters{% endblock %}
+
+{% block content %}
+<div class="my-characters-container">
+    <div class="page-header">
+        <h1>My Characters</h1>
+        <a href="{% url 'characters:create_character' %}" class="btn-primary">+ Create New Character</a>
+    </div>
+
+    {% if characters %}
+    <div class="card-grid">
+        {% for char in characters %}
+        <div class="card">
+            <div class="card-image" onclick="location.href='{% url 'characters:character_detail' char.id %}'">
+                {% if char.avatar %}
+                <img src="{{ char.avatar.url }}" class="card-image" style="object-fit:cover;">
+                {% else %}
+                <div class="placeholder-img" style="font-size:36px;">🎭</div>
+                {% endif %}
+            </div>
+            <div class="card-body">
+                <span class="card-title">{{ char.name }}</span>
+                <span class="card-subtitle">{{ char.greeting|truncatechars:60 }}</span>
+                <div class="card-actions">
+                    <a href="{% url 'characters:edit_character' char.id %}" class="btn-sm">Edit</a>
+                    <a href="{% url 'characters:delete_character' char.id %}" class="btn-sm btn-danger">Delete</a>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty-state">
+        <p>You haven't created any characters yet.</p>
+        <a href="{% url 'characters:create_character' %}" class="btn-primary">Create your first character</a>
+    </div>
+    {% endif %}
+</div>
+
+<style>
+.page-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 24px;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+.btn-primary {
+    background: var(--accent);
+    color: white;
+    padding: 8px 20px;
+    border-radius: 30px;
+    text-decoration: none;
+    font-weight: 600;
+    transition: all var(--transition-fast);
+}
+.btn-primary:hover {
+    background: var(--accent-light);
+    transform: translateY(-2px);
+}
+.card-actions {
+    margin-top: 12px;
+    display: flex;
+    gap: 10px;
+}
+.btn-sm {
+    padding: 5px 12px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: 500;
+    text-decoration: none;
+    background: var(--bg-tertiary);
+    color: var(--text-secondary);
+    transition: all var(--transition-fast);
+}
+.btn-sm:hover {
+    background: var(--accent);
+    color: white;
+}
+.btn-danger:hover {
+    background: #e74c3c;
+}
+.empty-state {
+    text-align: center;
+    padding: 60px 20px;
+    background: var(--bg-card);
+    border-radius: var(--radius-lg);
+    color: var(--text-muted);
+}
+</style>
+{% endblock %}

@@ -1,0 +1,197 @@
+{% extends 'characters/base.html' %}
+{% load static %}
+
+{% block title %}Chat with {{ character.name }}{% endblock %}
+
+{% block extra_head %}
+    {% if character.background_image %}
+        <style>
+            body {
+                background-image: url('{{ character.background_image.url }}');
+                background-size: cover;
+                background-position: center;
+                background-attachment: fixed;
+            }
+            .main-wrapper {
+                background: transparent;
+            }
+        </style>
+        {% else %}
+        <style>
+            body {
+                background-image: url('{{ character.avatar.url }}');
+                background-size: cover;
+                background-position: center;
+                background-attachment: fixed;
+            }
+            .main-wrapper {
+                background: transparent;
+            }
+        </style>
+    {% endif %}
+<link rel="stylesheet" href="{% static 'css/chat.css' %}">
+{% endblock %}
+
+{% block content %}
+<div class="chat-container">
+    <div class="chat-header">
+        <div class="character-info">
+            <div class="character-avatar">
+                {% if character.avatar %}<img src="{{ character.avatar.url }}" alt="{{ character.name }}">{% else %}🎭{% endif %}
+            </div>
+            <div class="character-details">
+                <h2>{{ character.name }}</h2>
+                <p class="greeting">{{ character.greeting }}</p>
+                <p class="model-badge">Model: {{ character.model_name }}</p>
+            </div>
+        </div>
+        <div class="header-buttons">
+            <button id="unload-model-btn" class="unload-btn" title="Unload model from GPU">Unload Model</button>
+            <button class="new-chat-btn" id="new-chat-btn">New Chat</button>
+        </div>
+    </div>
+    <div class="messages-area" id="chat-messages">
+        <div class="message assistant">
+            <div class="message-bubble">{{ character.greeting }}</div>
+        </div>
+    </div>
+    <div class="input-area">
+        <textarea id="chat-input" placeholder="Send a message..." rows="1"></textarea>
+        <button id="send-btn" class="send-btn">Send</button>
+    </div>
+</div>
+
+<script>
+    let currentChatId = null;
+    let isStreaming = false;
+    let abortController = null;
+    const characterId = {{ character.id }};
+    const messagesDiv = document.getElementById('chat-messages');
+    const input = document.getElementById('chat-input');
+    const sendBtn = document.getElementById('send-btn');
+    const newChatBtn = document.getElementById('new-chat-btn');
+    const unloadBtn = document.getElementById('unload-model-btn');
+
+    function getCSRFToken() {
+        let cookieValue = null;
+        if (document.cookie && document.cookie !== '') {
+            const cookies = document.cookie.split(';');
+            for (let i = 0; i < cookies.length; i++) {
+                const cookie = cookies[i].trim();
+                if (cookie.substring(0, 10) === 'csrftoken=') {
+                    cookieValue = decodeURIComponent(cookie.substring(10));
+                    break;
+                }
+            }
+        }
+        return cookieValue;
+    }
+
+    async function fetchChatData() {
+        const url = currentChatId
+            ? `/characters/api/character/${characterId}/chat/${currentChatId}/`
+            : `/characters/api/character/${characterId}/chat/`;
+        const res = await fetch(url);
+        const data = await res.json();
+        if (!currentChatId) currentChatId = data.chat_id;
+        messagesDiv.innerHTML = '';
+        data.messages.forEach(msg => appendMessage(msg.role, msg.content));
+        // If no messages, show the character's greeting
+        if (data.messages.length === 0) {
+            appendMessage('assistant', data.character.greeting);
+        }
+        messagesDiv.scrollTop = messagesDiv.scrollHeight;
+    }
+
+    async function createNewChat() {
+        const res = await fetch(`/characters/api/character/${characterId}/new_chat/`, {
+            method: 'POST',
+            headers: { 'X-CSRFToken': getCSRFToken() }
+        });
+        const data = await res.json();
+        currentChatId = data.chat_id;
+        fetchChatData();
+    }
+
+    function appendMessage(role, content) {
+        const wrapper = document.createElement('div');
+        wrapper.className = `message ${role}`;
+        const bubble = document.createElement('div');
+        bubble.className = 'message-bubble';
+        bubble.innerHTML = renderMarkdown(content);
+        wrapper.appendChild(bubble);
+        messagesDiv.appendChild(wrapper);
+        messagesDiv.scrollTop = messagesDiv.scrollHeight;
+    }
+
+    function renderMarkdown(text) {
+        if (!text) return '';
+        let html = text.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+        html = html.replace(/```(\w*)\n([\s\S]*?)```/g, (_, lang, code) => `<pre><code class="language-${lang}">${code.trim()}</code></pre>`);
+        html = html.replace(/`([^`]+)`/g, '<code class="inline-code">$1</code>');
+        html = html.replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\*(.+?)\*/g, '<i>$1</i>');
+        html = html.replace(/\n/g, '<br>');
+        return html;
+    }
+
+    async function sendMessage() {
+        if (isStreaming) return;
+        const msg = input.value.trim();
+        if (!msg) return;
+        appendMessage('user', msg);
+        input.value = '';
+        isStreaming = true;
+        abortController = new AbortController();
+        const resp = await fetch(`/characters/api/character/${characterId}/stream/`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCSRFToken() },
+            body: JSON.stringify({ chat_id: currentChatId, message: msg }),
+            signal: abortController.signal
+        });
+        const reader = resp.body.getReader();
+        const decoder = new TextDecoder();
+        let fullResponse = '';
+        const assistantWrapper = document.createElement('div');
+        assistantWrapper.className = 'message assistant';
+        const bubbleDiv = document.createElement('div');
+        bubbleDiv.className = 'message-bubble';
+        assistantWrapper.appendChild(bubbleDiv);
+        messagesDiv.appendChild(assistantWrapper);
+        while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            const chunk = decoder.decode(value);
+            const lines = chunk.split('\n');
+            for (const line of lines) {
+                if (!line.trim()) continue;
+                const data = JSON.parse(line);
+                if (data.content) {
+                    fullResponse += data.content;
+                    bubbleDiv.innerHTML = renderMarkdown(fullResponse);
+                    messagesDiv.scrollTop = messagesDiv.scrollHeight;
+                }
+            }
+        }
+        isStreaming = false;
+        // Refresh chat to ensure the assistant message is properly stored with its ID
+        await fetchChatData();
+    }
+
+    async function unloadModel() {
+        const model = '{{ character.model_name }}';
+        const res = await fetch('/characters/api/unload/', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCSRFToken() },
+            body: JSON.stringify({ model })
+        });
+        const data = await res.json();
+        alert(data.status === 'unloaded' ? 'Model unloaded from GPU' : 'Failed to unload');
+    }
+
+    sendBtn.addEventListener('click', sendMessage);
+    newChatBtn.addEventListener('click', createNewChat);
+    unloadBtn.addEventListener('click', unloadModel);
+    input.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); } });
+    fetchChatData();
+</script>
+{% endblock %}

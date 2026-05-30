@@ -1,0 +1,29 @@
+{% extends 'characters/base.html' %}
+{% load static %}
+
+{% block content %}
+    <div class="tabs-row" role="tablist">
+        <button class="tab-btn active" role="tab">Featured</button>
+        <button class="tab-btn" role="tab">Popular</button>
+        <button class="tab-btn" role="tab">New</button>
+    </div>
+
+    <section>
+        <p class="section-title">Recommended for You</p>
+        <div class="card-grid">
+            {% for char in characters %}
+            <div class="card" onclick="location.href='{% url 'characters:character_detail' char.id %}'">
+                <div class="placeholder-img card-image" style="background:linear-gradient(135deg, #2a2a40, #1a1a30); font-size:40px;">
+                    {% if char.avatar %}<img src="{{ char.avatar.url }}" class="card-image" style="object-fit:cover;">{% else %}🎭{% endif %}
+                </div>
+                <div class="card-body">
+                    <span class="card-title">{{ char.name }}</span>
+                    <span class="card-subtitle">{{ char.greeting|truncatechars:60 }}</span>
+                </div>
+            </div>
+            {% empty %}
+            <p>No characters available yet. Be the first to create one!</p>
+            {% endfor %}
+        </div>
+    </section>
+{% endblock %}

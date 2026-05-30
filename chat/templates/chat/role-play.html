@@ -1,0 +1,454 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
+  <title>Aura – Role‑Play</title>
+  <link rel="stylesheet" href="{% static 'css/styles.css' %}">
+  <style>
+    .roleplay-body { display: flex; height: 100vh; overflow: hidden; }
+    .char-panel {
+      width: 340px; min-width: 340px; background: var(--glass-bg-secondary);
+      backdrop-filter: blur(var(--blur-amount)); border-right:1px solid var(--border);
+      display: flex; flex-direction: column; overflow-y: auto;
+    }
+    .char-panel-header { padding: 16px; border-bottom:1px solid var(--border); }
+    .char-search {
+      width:100%; padding:12px; border-radius:12px; border:1px solid var(--border);
+      background: var(--glass-bg-input); color: var(--text); font-size:14px;
+    }
+    .char-grid {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 16px;
+      overflow-y: auto;
+    }
+    .char-card {
+      background: var(--glass-bg); border:1px solid var(--border);
+      border-radius:16px; padding:14px; cursor:pointer; text-align:center;
+      transition: all 0.2s; position:relative;
+    }
+    .char-card:hover { border-color: var(--accent); transform: translateY(-2px); }
+    .char-card img, .char-card .avatar-placeholder {
+      width:64px; height:64px; border-radius:50%; object-fit:cover; margin:0 auto 8px;
+      background: var(--glass-bg-input); display:flex; align-items:center; justify-content:center;
+      font-size:24px; color:var(--text-muted);
+    }
+    .char-card .char-name { font-weight:600; font-size:14px; margin-bottom:4px; }
+    .char-card .char-desc { font-size:12px; color:var(--text-muted); line-height:1.4; max-height:36px; overflow:hidden; }
+    .char-card .char-badge {
+      position:absolute; top:8px; right:8px; font-size:10px; padding:2px 6px;
+      border-radius:10px; background: var(--accent); color:#111; font-weight:700;
+    }
+    .create-char-btn {
+      margin:12px 16px; background: var(--accent); color:#fff; border:none;
+      border-radius:10px; padding:10px; font-size:14px; cursor:pointer; font-weight:600;
+    }
+    .conversations-section { border-top:1px solid var(--border); padding:12px 16px; }
+    .conv-item {
+      display:flex; align-items:center; gap:10px; padding:8px; border-radius:10px;
+      cursor:pointer; font-size:13px; color: var(--text-muted);
+    }
+    .conv-item:hover { background:var(--glass-bg-input); }
+    .conv-item.active { background:var(--glass-bg); color:var(--text); }
+    .conv-item .conv-avatar { width:28px; height:28px; border-radius:50%; object-fit:cover; background:var(--glass-bg-input); }
+    .conv-title { flex:1; overflow:hidden; text-overflow:ellipsis; white-space: nowrap; }
+    .conv-delete { opacity:0; font-size:16px; cursor:pointer; color:var(--text-muted); }
+    .conv-item:hover .conv-delete { opacity:1; }
+    .roleplay-chat { flex:1; display:flex; flex-direction:column; background:transparent; }
+    .return-btn {
+      background: none; border: none; color: var(--text-muted); cursor: pointer;
+      font-size: 20px; padding: 4px 8px;
+    }
+    /* Modal adjustments */
+    .char-form textarea { min-height: 100px; }
+    .toggle-row { display:flex; align-items:center; gap:8px; margin-bottom:12px; }
+  </style>
+</head>
+<body class="roleplay-body theme-midnight-galaxy">
+  <!-- Left panel (server-rendered) -->
+  <div class="char-panel">
+    <div class="char-panel-header">
+      <h3 style="margin-bottom:12px; color:var(--text)">🧚 Characters</h3>
+      <input type="text" class="char-search" id="char-search" placeholder="Search characters...">
+    </div>
+    <div class="char-grid" id="char-grid">
+      {% for c in characters %}
+        <div class="char-card" onclick="startNewChat({{ c.id }}, '{{ c.name|escapejs }}', '{{ c.avatar.url|default:'' }}')">
+          {% if c.avatar %}
+            <img src="{{ c.avatar.url }}" alt="{{ c.name }}">
+          {% else %}
+            <div class="avatar-placeholder">{{ c.name.0 }}</div>
+          {% endif %}
+          <div class="char-name">{{ c.name }}</div>
+          <div class="char-desc">{{ c.description|truncatechars:50 }}</div>
+          {% if c.created_by == user %}
+            <div class="char-badge">Yours</div>
+          {% endif %}
+        </div>
+      {% empty %}
+        <p style="color:var(--text-muted); grid-column: span 2;">No characters found.</p>
+      {% endfor %}
+    </div>
+    <button class="create-char-btn" id="create-char-btn" onclick="document.getElementById('char-modal').classList.add('open')">＋ Create Character</button>
+    <div class="conversations-section">
+      <h4 style="margin-bottom:10px;">Your Chats</h4>
+      <div id="conv-list"></div>
+    </div>
+  </div>
+
+  <!-- Right panel = chat UI -->
+  <div class="roleplay-chat" id="chat-container">
+    <div class="topbar" style="justify-content:space-between;">
+      <div style="display:flex; align-items:center; gap:8px;">
+        <button class="return-btn" onclick="window.location='/'">← Professional</button>
+        <span id="char-name-top" style="font-weight:600; font-size:16px;"></span>
+      </div>
+      <div class="topbar-actions">
+        <select id="model-select-rp" class="model-select"></select>
+      </div>
+    </div>
+    <div class="messages" id="rp-messages"></div>
+    <div class="chat-area">
+      <div class="input-wrapper">
+        <textarea id="rp-input" rows="1" placeholder="Type a message..."></textarea>
+        <div class="input-actions">
+          <div class="input-right">
+            <button class="send-stop-btn" id="rp-send-stop-btn">
+              <svg id="rp-send-icon" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+              <svg id="rp-stop-icon" width="16" height="16" fill="currentColor" viewBox="0 0 24 24" style="display:none;"><rect x="4" y="4" width="16" height="16" rx="2"/></svg>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Character creation modal (Django form) -->
+  <div class="modal-overlay" id="char-modal">
+    <div class="modal">
+      <h3>Create Character</h3>
+      <form method="post" enctype="multipart/form-data" action="{% url 'character_create' %}">
+        {% csrf_token %}
+        <div class="form-group">
+          <label>Name</label>
+          <input type="text" name="name" required maxlength="100">
+        </div>
+        <div class="form-group">
+          <label>Description</label>
+          <input type="text" name="description" maxlength="200" placeholder="Short description shown in card">
+        </div>
+        <div class="form-group">
+          <label>Avatar</label>
+          <input type="file" name="avatar" accept="image/*">
+          <div id="char-avatar-preview" style="margin-top:8px; width:64px; height:64px; border-radius:50%; background:var(--glass-bg-input); background-size:cover; background-position:center;"></div>
+        </div>
+        <div class="form-group">
+          <label>System Prompt (Persona)</label>
+          <textarea name="system_prompt" required placeholder="You are a grumpy wizard..."></textarea>
+        </div>
+        <div class="toggle-row">
+          <input type="checkbox" name="is_public" checked>
+          <label for="is_public" style="font-size:13px;">Public (visible to everyone)</label>
+        </div>
+        <div class="btn-row">
+          <button type="button" class="cancel-btn" onclick="document.getElementById('char-modal').classList.remove('open')">Cancel</button>
+          <button type="submit" class="save-btn">Save</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== Embed full character data ==================== -->
+  <script>
+    window.charactersData = [
+      {% for c in characters %}
+        {
+          id: {{ c.id }},
+          name: "{{ c.name|escapejs }}",
+          avatar: "{{ c.avatar.url|default:'' }}",
+          system_prompt: "{{ c.system_prompt|escapejs }}"
+        }{% if not forloop.last %},{% endif %}
+      {% endfor %}
+    ];
+  </script>
+
+  <!-- ==================== Chat & streaming JavaScript ==================== -->
+  <script>
+    // ========== UTILITIES ==========
+    function renderMarkdown(text) {
+      if (!text) return '';
+      let html = text.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+      html = html.replace(/```(\w*)\n([\s\S]*?)```/g, (_, lang, code) =>
+        `<div class="code-block"><div class="code-header"><span>${lang||'code'}</span><button onclick="copyCode(this)">Copy</button></div><pre><code>${code.trim()}</code></pre></div>`);
+      html = html.replace(/`([^`]+)`/g, '<code style="background:#333; padding:1px 4px; border-radius:4px; font-family:monospace; color:#f8c555;">$1</code>');
+      html = html.replace(/\*\*\*(.+?)\*\*\*/g, '<b><i>$1</i></b>').replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\*(.+?)\*/g, '<i>$1</i>');
+      html = html.replace(/^### (.+)$/gm, '<h3 style="font-size:16px; margin:8px 0 4px;">$1</h3>');
+      html = html.replace(/^## (.+)$/gm, '<h2 style="font-size:18px; margin:10px 0 4px;">$1</h2>');
+      html = html.replace(/^# (.+)$/gm, '<h1 style="font-size:20px; margin:12px 0 4px;">$1</h1>');
+      html = html.replace(/^\- (.+)$/gm, '<li style="margin-left:20px;">$1</li>');
+      html = html.replace(/((?:<li[^>]*>.*<\/li>\n?)+)/g, '<ul style="margin:4px 0;">$1</ul>');
+      html = '<p>' + html.replace(/\n\n/g, '</p><p>').replace(/\n/g, '<br>') + '</p>';
+      return html;
+    }
+
+    function copyCode(btn) {
+      const code = btn.closest('.code-block').querySelector('code').innerText;
+      navigator.clipboard.writeText(code).then(() => {
+        btn.textContent = 'Copied!';
+        setTimeout(() => btn.textContent = 'Copy', 1500);
+      });
+    }
+
+    function showToast(msg) {
+      const t = document.createElement('div'); t.className='toast'; t.textContent=msg;
+      document.body.appendChild(t); setTimeout(()=>t.remove(),3000);
+    }
+
+    function getCSRFToken() {
+      const name = 'csrftoken'; let val = null;
+      if (document.cookie) {
+        document.cookie.split(';').forEach(c => {
+          c = c.trim();
+          if (c.startsWith(name+'=')) val = decodeURIComponent(c.substring(name.length+1));
+        });
+      }
+      return val;
+    }
+
+    // ========== STATE ==========
+    let currentChatId = null;
+    let currentCharacter = null;    // full object from window.charactersData
+    let isStreaming = false;
+    let abortController = null;
+
+    const modelSelect = document.getElementById('model-select-rp');
+    const messagesDiv = document.getElementById('rp-messages');
+    const input = document.getElementById('rp-input');
+    const sendStopBtn = document.getElementById('rp-send-stop-btn');
+    const sendIcon = document.getElementById('rp-send-icon');
+    const stopIcon = document.getElementById('rp-stop-icon');
+    const convList = document.getElementById('conv-list');
+    const charNameTop = document.getElementById('char-name-top');
+    const searchInput = document.getElementById('char-search');
+
+    // ========== LOAD MODELS ==========
+    async function loadModels() {
+      try {
+        const res = await fetch('/api/models/');
+        const data = await res.json();
+        modelSelect.innerHTML = '';
+        data.models.forEach(name => {
+          const opt = document.createElement('option');
+          opt.value = name;
+          opt.textContent = name;
+          modelSelect.appendChild(opt);
+        });
+      } catch(e) { modelSelect.innerHTML = '<option>Error</option>'; }
+    }
+
+    // ========== CHAT LIST ==========
+    async function fetchRoleplayChats() {
+      const res = await fetch('/api/chats/');
+      const all = await res.json();
+      return all.filter(c => c.character);
+    }
+
+    async function renderConversations() {
+      const chats = await fetchRoleplayChats();
+      convList.innerHTML = '';
+      chats.forEach(chat => {
+        const div = document.createElement('div');
+        div.className = 'conv-item' + (chat.id === currentChatId ? ' active' : '');
+        const avatarHtml = chat.character?.avatar
+          ? `<img class="conv-avatar" src="${chat.character.avatar}" alt="${chat.character.name}">`
+          : '<div class="conv-avatar" style="display:flex; align-items:center; justify-content:center;">👤</div>';
+        div.innerHTML = `
+          ${avatarHtml}
+          <span class="conv-title">${chat.title}</span>
+          <span class="conv-delete" data-id="${chat.id}">✕</span>
+        `;
+        div.addEventListener('click', (e) => {
+          if (e.target.classList.contains('conv-delete')) return;
+          loadChat(chat.id, chat.character);
+        });
+        div.querySelector('.conv-delete').addEventListener('click', async (e) => {
+          e.stopPropagation();
+          await fetch(`/api/chats/${chat.id}/`, { method:'DELETE', headers:{'X-CSRFToken':getCSRFToken()} });
+          if (currentChatId === chat.id) {
+            currentChatId=null;
+            messagesDiv.innerHTML='<div class="empty-state">Pick a character to start</div>';
+            charNameTop.textContent='';
+          }
+          renderConversations();
+        });
+        convList.appendChild(div);
+      });
+    }
+
+    // ========== CHAT MESSAGES ==========
+    async function loadChat(chatId, character) {
+      currentChatId = chatId;
+      // Find full character data (including system_prompt)
+      const fullChar = window.charactersData.find(c => c.id == character.id);
+      currentCharacter = fullChar;
+      charNameTop.textContent = fullChar ? fullChar.name : '';
+
+      const res = await fetch(`/api/chats/${chatId}/`);
+      const data = await res.json();
+      messagesDiv.innerHTML = '';
+      data.messages.forEach(msg => appendMessage(msg.role, msg.content));
+      messagesDiv.scrollTop = messagesDiv.scrollHeight;
+      renderConversations();
+    }
+
+    // Called when a character card is clicked – uses the full embedded data
+    async function startNewChat(charId, charName, charAvatar) {
+      const fullChar = window.charactersData.find(c => c.id == charId);
+      if (!fullChar) return;
+      currentCharacter = fullChar;
+      charNameTop.textContent = fullChar.name;
+
+      const res = await fetch('/api/chats/', {
+        method: 'POST',
+        headers: { 'Content-Type':'application/json', 'X-CSRFToken':getCSRFToken() },
+        body: JSON.stringify({ title: `Chat with ${fullChar.name}`, character_id: charId })
+      });
+      const chat = await res.json();
+      currentChatId = chat.id;
+      messagesDiv.innerHTML = '<div class="empty-state">Start talking!</div>';
+      renderConversations();
+      input.focus();
+    }
+
+    function appendMessage(role, content, scroll=true) {
+      const wrapper = document.createElement('div'); wrapper.className = 'message ' + role;
+      if (role === 'assistant' && currentCharacter?.avatar) {
+        const av = document.createElement('img'); av.src = currentCharacter.avatar;
+        av.className = 'assistant-avatar'; wrapper.appendChild(av);
+      }
+      const bubble = document.createElement('div'); bubble.className = 'bubble';
+      bubble.innerHTML = renderMarkdown(content);
+      wrapper.appendChild(bubble);
+      messagesDiv.appendChild(wrapper);
+      if (scroll) messagesDiv.scrollTop = messagesDiv.scrollHeight;
+    }
+
+    // ========== STREAMING ==========
+    function setStreamingState(streaming) {
+      isStreaming = streaming;
+      sendStopBtn.classList.toggle('streaming', streaming);
+      sendIcon.style.display = streaming ? 'none' : 'block';
+      stopIcon.style.display = streaming ? 'block' : 'none';
+    }
+
+    async function sendMessage() {
+      if (isStreaming) return;
+      const msg = input.value.trim();
+      if (!msg) return;
+      const model = modelSelect.value;
+      if (!model || model.startsWith('Loading') || model.startsWith('No models')) {
+        showToast('Select a model.');
+        return;
+      }
+      if (!currentChatId || !currentCharacter) {
+        showToast('Pick a character first.');
+        return;
+      }
+
+      await fetch(`/api/chats/${currentChatId}/messages/`, {
+        method:'POST', headers:{'Content-Type':'application/json','X-CSRFToken':getCSRFToken()},
+        body: JSON.stringify({role:'user', content:msg})
+      });
+      appendMessage('user', msg);
+      input.value = '';
+
+      const chatData = await fetch(`/api/chats/${currentChatId}/`).then(r=>r.json());
+      let messages = chatData.messages.slice();
+      // Insert the character's system prompt (the actual persona)
+      messages.unshift({
+        role: 'system',
+        content: currentCharacter.system_prompt
+      });
+
+      const wrapper = document.createElement('div'); wrapper.className = 'message assistant';
+      if (currentCharacter.avatar) {
+        const av = document.createElement('img'); av.src = currentCharacter.avatar;
+        av.className = 'assistant-avatar'; wrapper.appendChild(av);
+      }
+      const bubble = document.createElement('div'); bubble.className = 'bubble';
+      wrapper.appendChild(bubble);
+      messagesDiv.appendChild(wrapper);
+      setStreamingState(true);
+      abortController = new AbortController();
+
+      let fullRaw = '';
+      try {
+        const resp = await fetch('/chat/stream/', {
+          method:'POST', headers:{'Content-Type':'application/json','X-CSRFToken':getCSRFToken()},
+          body: JSON.stringify({ model, messages, stream: true }),
+          signal: abortController.signal
+        });
+        const reader = resp.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const lines = buffer.split('\n');
+          buffer = lines.pop();
+          for (const line of lines) {
+            if (!line.trim()) continue;
+            const chunk = JSON.parse(line);
+            if (chunk.message?.content) {
+              fullRaw += chunk.message.content;
+              bubble.innerHTML = renderMarkdown(fullRaw);
+              messagesDiv.scrollTop = messagesDiv.scrollHeight;
+            }
+          }
+        }
+      } catch (err) {
+        if (err.name === 'AbortError') bubble.innerHTML += ' [stopped]';
+        else bubble.innerHTML = '<p>Error: ' + err.message + '</p>';
+      } finally {
+        if (fullRaw) {
+          await fetch(`/api/chats/${currentChatId}/messages/`, {
+            method:'POST', headers:{'Content-Type':'application/json','X-CSRFToken':getCSRFToken()},
+            body: JSON.stringify({role:'assistant', content:fullRaw})
+          });
+          renderConversations();
+        }
+        setStreamingState(false);
+        abortController = null;
+        messagesDiv.scrollTop = messagesDiv.scrollHeight;
+      }
+    }
+
+    sendStopBtn.addEventListener('click', () => {
+      if (isStreaming) abortController?.abort();
+      else sendMessage();
+    });
+    input.addEventListener('keydown', e => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        if (isStreaming) abortController?.abort();
+        else sendMessage();
+      }
+    });
+
+    // Search (clientside filter)
+    searchInput.addEventListener('input', () => {
+      const q = searchInput.value.toLowerCase();
+      document.querySelectorAll('.char-card').forEach(card => {
+        const name = card.querySelector('.char-name')?.textContent.toLowerCase() || '';
+        const desc = card.querySelector('.char-desc')?.textContent.toLowerCase() || '';
+        card.style.display = name.includes(q) || desc.includes(q) ? '' : 'none';
+      });
+    });
+
+    // Init
+    loadModels();
+    renderConversations();
+  </script>
+</body>
+</html>
