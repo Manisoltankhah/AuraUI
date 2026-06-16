@@ -64,7 +64,90 @@
             {% endfor %}
         </div>
     {% endif %}
+
+    <!-- Theme Picker Section (no form submit needed, works instantly) -->
+    <div class="settings-section" style="margin-top: 24px;">
+        <h2>🎨 Appearance</h2>
+        <p style="color: var(--text-muted); font-size: 13px; margin-bottom: 20px;">Choose a theme. Changes apply instantly and are saved automatically.</p>
+        <div id="settings-theme-grid" style="
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+            gap: 12px;
+        "></div>
+    </div>
 </div>
+
+<script>
+// Build the theme grid inline on the settings page
+document.addEventListener('DOMContentLoaded', function() {
+    if (typeof ThemeSettings === 'undefined') return;
+    const grid = document.getElementById('settings-theme-grid');
+    const active = localStorage.getItem('theme') || 'midnight-galaxy';
+
+    ThemeSettings.THEMES.forEach(t => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.style.cssText = `
+            background: ${t.preview};
+            border-radius: 14px;
+            border: 2px solid ${t.id === active ? t.accent : 'rgba(255,255,255,0.08)'};
+            padding: 0; cursor: pointer; overflow: hidden;
+            transition: all 0.2s; position: relative; aspect-ratio: 16/9;
+            box-shadow: ${t.id === active ? `0 0 0 3px ${t.accent}55` : 'none'};
+        `;
+        btn.innerHTML = `
+            <div style="position:absolute;inset:0;display:flex;flex-direction:column;
+                        justify-content:flex-end;padding:8px 10px;
+                        background:linear-gradient(to top,rgba(0,0,0,0.7) 0%,transparent 60%);">
+                <div style="display:flex;align-items:center;gap:6px;">
+                    <div style="width:9px;height:9px;border-radius:50%;background:${t.accent};
+                                box-shadow:0 0 5px ${t.accent};flex-shrink:0;"></div>
+                    <span style="font-size:10px;font-weight:600;color:#fff;white-space:nowrap;
+                                 overflow:hidden;text-overflow:ellipsis;">${t.label}</span>
+                </div>
+            </div>
+            ${t.id === active ? `<div style="position:absolute;top:5px;right:5px;background:${t.accent};
+                border-radius:50%;width:16px;height:16px;display:flex;align-items:center;
+                justify-content:center;font-size:10px;color:white;">✓</div>` : ''}
+        `;
+
+        btn.addEventListener('mouseenter', () => {
+            btn.style.transform = 'translateY(-2px)';
+            btn.style.boxShadow = `0 0 0 2px ${t.accent}88, 0 8px 20px rgba(0,0,0,0.4)`;
+        });
+        btn.addEventListener('mouseleave', () => {
+            btn.style.transform = '';
+            const isCurrent = localStorage.getItem('theme') === t.id;
+            btn.style.boxShadow = isCurrent ? `0 0 0 3px ${t.accent}55` : 'none';
+        });
+
+        btn.addEventListener('click', () => {
+            ThemeSettings.selectTheme(t.id);
+            // Update all cards in this grid
+            grid.querySelectorAll('button').forEach((b, i) => {
+                const th = ThemeSettings.THEMES[i];
+                const isNowActive = th.id === t.id;
+                b.style.border = `2px solid ${isNowActive ? th.accent : 'rgba(255,255,255,0.08)'}`;
+                b.style.boxShadow = isNowActive ? `0 0 0 3px ${th.accent}55` : 'none';
+                const check = b.querySelector('.scheck');
+                if (isNowActive && !check) {
+                    const c = document.createElement('div');
+                    c.className = 'scheck';
+                    c.style.cssText = `position:absolute;top:5px;right:5px;background:${th.accent};
+                        border-radius:50%;width:16px;height:16px;display:flex;align-items:center;
+                        justify-content:center;font-size:10px;color:white;`;
+                    c.textContent = '✓';
+                    b.appendChild(c);
+                } else if (!isNowActive && check) {
+                    check.remove();
+                }
+            });
+        });
+
+        grid.appendChild(btn);
+    });
+});
+</script>
 
 <style>
 .settings-container {
@@ -124,13 +207,23 @@
     border-radius: var(--radius-sm);
     margin-bottom: 10px;
 }
-.alert-success {
-    background: #2ecc71;
+.alert-success { background: #2ecc71; color: white; }
+.alert-error { background: #e74c3c; color: white; }
+.btn-primary {
+    background: var(--accent);
     color: white;
+    padding: 8px 20px;
+    border-radius: 30px;
+    border: none;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all var(--transition-fast);
+    text-decoration: none;
+    display: inline-block;
 }
-.alert-error {
-    background: #e74c3c;
-    color: white;
+.btn-primary:hover {
+    background: var(--accent-light);
+    transform: translateY(-2px);
 }
 </style>
 {% endblock %}
