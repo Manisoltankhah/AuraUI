@@ -30,7 +30,7 @@ Follow these steps to get Aura running locally:
 # 1. Clone the Repository
 
 ```bash
-git clone https://github.com/your-username/aura.git
+git clone https://github.com/Manisoltankhah/aura.git
 cd aura
 ```
 ---
